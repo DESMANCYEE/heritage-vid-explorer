@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Upload, Check, BarChart3, TrendingUp, Video } from "lucide-react";
+import { Upload, Check, BarChart3, TrendingUp, Video, Activity } from "lucide-react";
 import { topics, mockVideos } from "@/data/mockVideos";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
@@ -25,6 +25,39 @@ const topVideos = mockVideos
   }))
   .sort((a, b) => b.views - a.views)
   .slice(0, 5);
+
+const sentimentData = [
+  { 
+    video: "George Town Heritage Conservation", 
+    sentiments: { positive: 65, neutral: 25, negative: 10 },
+    keywords: ["pride", "appreciation", "concern"],
+    emotion: "Hopeful"
+  },
+  { 
+    video: "Traditional Malay Architecture", 
+    sentiments: { positive: 80, neutral: 15, negative: 5 },
+    keywords: ["admiration", "nostalgia", "respect"],
+    emotion: "Nostalgic"
+  },
+  { 
+    video: "Sabah Cultural Traditions", 
+    sentiments: { positive: 75, neutral: 20, negative: 5 },
+    keywords: ["celebration", "unity", "heritage"],
+    emotion: "Joyful"
+  },
+  { 
+    video: "Community Heritage Initiatives", 
+    sentiments: { positive: 70, neutral: 25, negative: 5 },
+    keywords: ["determination", "community", "preservation"],
+    emotion: "Inspired"
+  },
+  { 
+    video: "Modernization and Urban Heritage", 
+    sentiments: { positive: 40, neutral: 35, negative: 25 },
+    keywords: ["tension", "balance", "progress"],
+    emotion: "Contemplative"
+  },
+];
 
 const Admin = () => {
   const [formData, setFormData] = useState({
@@ -185,6 +218,85 @@ const Admin = () => {
                   </div>
                 </Card>
               </div>
+
+              {/* Sentiment Insights Section */}
+              <Card className="p-6">
+                <div className="flex items-center gap-2 mb-6">
+                  <Activity className="h-5 w-5 text-primary" />
+                  <h3 className="text-lg font-semibold">Sentiment Insights</h3>
+                </div>
+                <p className="text-sm text-muted-foreground mb-6">
+                  Emotional analysis from video content and viewer discussions
+                </p>
+                <div className="space-y-6">
+                  {sentimentData.map((item, index) => (
+                    <div key={index} className="border-b border-border/30 last:border-0 pb-6 last:pb-0">
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <h4 className="font-medium text-foreground">{item.video}</h4>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            Overall emotion: <span className="font-semibold text-primary">{item.emotion}</span>
+                          </p>
+                        </div>
+                      </div>
+                      
+                      {/* Sentiment bars */}
+                      <div className="space-y-2 mb-3">
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs text-muted-foreground w-16">Positive</span>
+                          <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                            <div 
+                              className="h-full bg-emerald-500" 
+                              style={{ width: `${item.sentiments.positive}%` }}
+                            />
+                          </div>
+                          <span className="text-xs font-medium text-foreground w-10 text-right">
+                            {item.sentiments.positive}%
+                          </span>
+                        </div>
+                        
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs text-muted-foreground w-16">Neutral</span>
+                          <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                            <div 
+                              className="h-full bg-amber-500" 
+                              style={{ width: `${item.sentiments.neutral}%` }}
+                            />
+                          </div>
+                          <span className="text-xs font-medium text-foreground w-10 text-right">
+                            {item.sentiments.neutral}%
+                          </span>
+                        </div>
+                        
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs text-muted-foreground w-16">Negative</span>
+                          <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                            <div 
+                              className="h-full bg-rose-500" 
+                              style={{ width: `${item.sentiments.negative}%` }}
+                            />
+                          </div>
+                          <span className="text-xs font-medium text-foreground w-10 text-right">
+                            {item.sentiments.negative}%
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Keywords */}
+                      <div className="flex flex-wrap gap-2">
+                        {item.keywords.map((keyword, i) => (
+                          <span 
+                            key={i}
+                            className="text-xs px-2 py-1 bg-primary/10 text-primary rounded-full"
+                          >
+                            {keyword}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
 
               {/* Upload Button */}
               <Card className="p-6 bg-gradient-to-br from-primary/5 to-accent/5">
