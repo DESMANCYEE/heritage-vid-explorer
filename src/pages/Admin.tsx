@@ -8,7 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Upload, Check, BarChart3, TrendingUp, Video, Activity } from "lucide-react";
-import { topics, mockVideos } from "@/data/mockVideos";
+import { topics } from "@/data/mockVideos";
+import { useVideos } from "@/hooks/useVideos";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
@@ -17,14 +18,6 @@ const topicStats = topics.map((topic) => ({
   name: topic,
   views: Math.floor(Math.random() * 100) + 50,
 })).sort((a, b) => b.views - a.views);
-
-const topVideos = mockVideos
-  .map((video) => ({
-    ...video,
-    views: Math.floor(Math.random() * 500) + 100,
-  }))
-  .sort((a, b) => b.views - a.views)
-  .slice(0, 5);
 
 const sentimentData = [
   { 
@@ -60,6 +53,7 @@ const sentimentData = [
 ];
 
 const Admin = () => {
+  const { data: videos = [] } = useVideos();
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -68,6 +62,14 @@ const Admin = () => {
   });
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+
+  const topVideos = videos
+    .map((video) => ({
+      ...video,
+      views: Math.floor(Math.random() * 500) + 100,
+    }))
+    .sort((a, b) => b.views - a.views)
+    .slice(0, 5);
 
   const handleTopicToggle = (topic: string) => {
     setSelectedTopics((prev) =>
@@ -139,7 +141,7 @@ const Admin = () => {
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Total Videos</p>
-                      <p className="text-2xl font-bold">{mockVideos.length}</p>
+                      <p className="text-2xl font-bold">{videos.length}</p>
                     </div>
                   </div>
                 </Card>

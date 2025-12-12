@@ -3,11 +3,13 @@ import { Header } from "@/components/Header";
 import { SearchBar } from "@/components/SearchBar";
 import { TopicFilter } from "@/components/TopicFilter";
 import { VideoCard } from "@/components/VideoCard";
-import { mockVideos } from "@/data/mockVideos";
+import { useVideos } from "@/hooks/useVideos";
 
 const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+
+  const { data: videos = [], isLoading, error } = useVideos();
 
   const handleToggleTopic = (topic: string) => {
     setSelectedTopics((prev) =>
@@ -18,7 +20,7 @@ const Index = () => {
   };
 
   const filteredVideos = useMemo(() => {
-    return mockVideos.filter((video) => {
+    return videos.filter((video) => {
       const matchesSearch =
         searchQuery === "" ||
         video.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -31,7 +33,7 @@ const Index = () => {
 
       return matchesSearch && matchesTopics;
     });
-  }, [searchQuery, selectedTopics]);
+  }, [searchQuery, selectedTopics, videos]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -64,11 +66,23 @@ const Index = () => {
       <section className="container pb-16">
         <div className="mb-6">
           <h2 className="text-2xl font-semibold text-foreground">
-            {filteredVideos.length} {filteredVideos.length === 1 ? "Video" : "Videos"} Found
+            {isLoading ? "Loading videos..." : `${filteredVideos.length} ${filteredVideos.length === 1 ? "Video" : "Videos"} Found`}
           </h2>
         </div>
         
-        {filteredVideos.length === 0 ? (
+        {isLoading ? (
+          <div className="text-center py-16">
+            <p className="text-lg text-muted-foreground">
+              Loading videos...
+            </p>
+          </div>
+        ) : error ? (
+          <div className="text-center py-16">
+            <p className="text-lg text-red-500">
+              Error loading videos: {error.message}
+            </p>
+          </div>
+        ) : filteredVideos.length === 0 ? (
           <div className="text-center py-16">
             <p className="text-lg text-muted-foreground">
               No videos found matching your search criteria.

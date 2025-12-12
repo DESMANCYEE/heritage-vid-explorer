@@ -3,11 +3,38 @@ import { Header } from "@/components/Header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, MapPin, Calendar, Clock } from "lucide-react";
-import { mockVideos } from "@/data/mockVideos";
+import { useVideos } from "@/hooks/useVideos";
 
 const VideoDetail = () => {
   const { id } = useParams();
-  const video = mockVideos.find((v) => v.id === id);
+  const { data: videos = [], isLoading, error } = useVideos();
+  const video = videos.find((v) => v.id === id);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="container py-16 text-center">
+          <p className="text-lg text-muted-foreground">Loading video...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="container py-16 text-center">
+          <h1 className="text-3xl font-bold mb-4">Error</h1>
+          <p className="text-lg text-red-500 mb-4">{error.message}</p>
+          <Link to="/">
+            <Button>Back to Home</Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (!video) {
     return (
