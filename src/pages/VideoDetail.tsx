@@ -1,14 +1,40 @@
+import { useEffect, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, MapPin, Calendar, Clock } from "lucide-react";
 import { useVideos } from "@/hooks/useVideos";
+import { supabase } from "@/lib/supabase";
+import { useQueryClient } from "@tanstack/react-query";
 
 const VideoDetail = () => {
   const { id } = useParams();
+  const queryClient = useQueryClient();
+  const hasIncremented = useRef(false);
   const { data: videos = [], isLoading, error } = useVideos();
   const video = videos.find((v) => v.id === id);
+
+  useEffect(() => {
+    if (!video || !id || hasIncremented.current) return;
+    hasIncremented.current = true;
+
+    const incrementView = async () => {
+      const current = typeof video.view === "number" ? video.view : 0;
+      const { error: updateError } = await supabase
+        .from("videos")
+        .update({ view: current + 1 })
+        .eq("id", id);
+
+      if (!updateError) {
+        queryClient.invalidateQueries({ queryKey: ["videos"] });
+      } else {
+        console.error("Failed to increment view", updateError);
+      }
+    };
+
+    incrementView();
+  }, [video, id, queryClient]);
 
   if (isLoading) {
     return (

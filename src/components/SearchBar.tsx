@@ -15,7 +15,7 @@ export const SearchBar = ({ value, onChange }: SearchBarProps) => {
         placeholder="Search videos by title, description, or region..."
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="pl-10 h-12 text-base"
+        className="pl-10 h-12 text-base text-black"
       />
     </div>
   );

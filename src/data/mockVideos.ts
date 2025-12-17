@@ -10,6 +10,7 @@ export interface Video {
   region?: string;
   duration?: string;
   uploadDate: string;
+  view?: number;
 }
 
 export const topics = [

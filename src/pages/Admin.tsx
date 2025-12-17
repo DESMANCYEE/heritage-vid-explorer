@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,12 +13,7 @@ import { topics } from "@/data/mockVideos";
 import { useVideos } from "@/hooks/useVideos";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-
-// Mock statistics data
-const topicStats = topics.map((topic) => ({
-  name: topic,
-  views: Math.floor(Math.random() * 100) + 50,
-})).sort((a, b) => b.views - a.views);
+import { supabase } from "@/lib/supabase";
 
 const sentimentData = [
   { 
@@ -54,22 +50,34 @@ const sentimentData = [
 
 const Admin = () => {
   const { data: videos = [] } = useVideos();
+  const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     title: "",
     description: "",
     region: "",
-    videoFile: null as File | null,
+    videoUrl: "",
+    thumbnail: "",
+    duration: "",
   });
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-
-  const topVideos = videos
+  const videosWithViews = videos
     .map((video) => ({
       ...video,
-      views: Math.floor(Math.random() * 500) + 100,
+      views: typeof video.view === "number" ? video.view : 0,
     }))
-    .sort((a, b) => b.views - a.views)
-    .slice(0, 5);
+    .sort((a, b) => b.views - a.views);
+
+  const totalViews = videosWithViews.reduce((sum, video) => sum + (video.views || 0), 0);
+
+  const topVideos = videosWithViews.slice(0, 5);
+
+  const topicStats = topics.map((topic) => ({
+    name: topic,
+    views: videosWithViews
+      .filter((video) => Array.isArray(video.topics) && video.topics.includes(topic))
+      .reduce((sum, video) => sum + (video.views || 0), 0),
+  }));
 
   const handleTopicToggle = (topic: string) => {
     setSelectedTopics((prev) =>
@@ -80,26 +88,57 @@ const Admin = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.title || !formData.videoFile) {
+    if (!formData.title || !formData.videoUrl) {
       toast.error("Please fill in required fields");
       return;
     }
 
     setIsUploading(true);
-    
-    // Simulate upload process
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    
-    toast.success("Video uploaded successfully! Classification in progress...", {
-      description: "Your video will be available shortly.",
-    });
+    try {
+      const id = (typeof crypto !== "undefined" && "randomUUID" in crypto)
+        ? crypto.randomUUID()
+        : Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+      const uploadDate = new Date().toISOString().slice(0, 10); // YYYY-MM-DD for Postgres date
+
+      const payload = {
+        id,
+        title: formData.title,
+        description: formData.description,
+        thumbnail: formData.thumbnail,
+        videoUrl: formData.videoUrl,
+        topics: selectedTopics,
+        region: formData.region || null,
+        uploadDate,
+        duration: formData.duration || null,
+      } as const;
+
+      const { error } = await supabase.from("videos").insert([payload]);
+      if (error) throw error;
+
+      toast.success("Video saved successfully", {
+        description: "Your video has been added to the database.",
+      });
+
+      // Refresh videos list
+      queryClient.invalidateQueries({ queryKey: ["videos"] });
+    } catch (err: any) {
+      console.error("Error saving video:", err);
+      toast.error("Failed to save video", {
+        description: err?.message ?? "Please try again.",
+      });
+      setIsUploading(false);
+      return;
+    }
 
     // Reset form
     setFormData({
       title: "",
       description: "",
       region: "",
-      videoFile: null,
+      videoUrl: "",
+      thumbnail: "",
+      duration: "",
     });
     setSelectedTopics([]);
     setIsUploading(false);
@@ -153,9 +192,7 @@ const Admin = () => {
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Total Views</p>
-                      <p className="text-2xl font-bold">
-                        {topVideos.reduce((sum, v) => sum + v.views, 0)}
-                      </p>
+                      <p className="text-2xl font-bold">{totalViews}</p>
                     </div>
                   </div>
                 </Card>
@@ -324,35 +361,18 @@ const Admin = () => {
             <TabsContent value="upload">
               <Card className="p-6 shadow-elevated">
                 <form onSubmit={handleSubmit} className="space-y-6">
-                  {/* Video Upload */}
+                  {/* Video URL */}
                   <div className="space-y-2">
-                    <Label htmlFor="video">Video File *</Label>
-                    <div className="border-2 border-dashed rounded-lg p-8 text-center hover:border-primary transition-colors cursor-pointer">
-                      <Input
-                        id="video"
-                        type="file"
-                        accept="video/mp4,video/quicktime"
-                        className="hidden"
-                        onChange={(e) =>
-                          setFormData({ ...formData, videoFile: e.target.files?.[0] || null })
-                        }
-                      />
-                      <label htmlFor="video" className="cursor-pointer">
-                        <Upload className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                        {formData.videoFile ? (
-                          <p className="text-sm font-medium text-foreground">
-                            {formData.videoFile.name}
-                          </p>
-                        ) : (
-                          <>
-                            <p className="text-sm font-medium text-foreground mb-1">
-                              Click to upload video
-                            </p>
-                            <p className="text-xs text-muted-foreground">MP4 or MOV (max 500MB)</p>
-                          </>
-                        )}
-                      </label>
-                    </div>
+                    <Label htmlFor="videoUrl">VideoURL *</Label>
+                    <Input
+                      id="videoUrl"
+                      type="url"
+                      placeholder="https://example.com/video.mp4 or platform URL"
+                      value={formData.videoUrl}
+                      onChange={(e) => setFormData({ ...formData, videoUrl: e.target.value })}
+                      required
+                    />
+                    <p className="text-xs text-muted-foreground">Paste a direct video link or platform URL.</p>
                   </div>
 
                   {/* Title */}
@@ -387,6 +407,30 @@ const Admin = () => {
                       value={formData.region}
                       onChange={(e) => setFormData({ ...formData, region: e.target.value })}
                       placeholder="e.g., Penang, Sabah, Melaka"
+                    />
+                  </div>
+
+                  {/* Thumbnail URL */}
+                  <div className="space-y-2">
+                    <Label htmlFor="thumbnail">Thumbnail</Label>
+                    <Input
+                      id="thumbnail"
+                      type="url"
+                      placeholder="https://example.com/image.jpg"
+                      value={formData.thumbnail}
+                      onChange={(e) => setFormData({ ...formData, thumbnail: e.target.value })}
+                    />
+                  </div>
+
+                  {/* Duration */}
+                  <div className="space-y-2">
+                    <Label htmlFor="duration">Duration</Label>
+                    <Input
+                      id="duration"
+                      type="text"
+                      placeholder="e.g., 03:24 or 204s"
+                      value={formData.duration}
+                      onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
                     />
                   </div>
 
