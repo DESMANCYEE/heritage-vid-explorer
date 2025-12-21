@@ -17,7 +17,7 @@ export const TopicFilter = ({ selectedTopics, onToggleTopic }: TopicFilterProps)
             <Badge
               key={topic}
               variant={isSelected ? "default" : "outline"}
-              className="cursor-pointer transition-all hover:scale-105"
+              className="cursor-pointer transition-all hover:scale-105 px-4 py-2 text-sm"
               onClick={() => onToggleTopic(topic)}
             >
               {topic}

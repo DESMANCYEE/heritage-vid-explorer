@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getVideos, Video } from '@/data/mockVideos';
+import { getVideos } from '@/lib/api';
 
 export const useVideos = () => {
   return useQuery({

@@ -1,6 +1,58 @@
-# Welcome to your Lovable project
+# Heritage Video Explorer
 
-## Project info
+Malaysian Heritage Video Archive - Full-stack application for exploring and managing heritage videos.
+
+## Project Structure
+
+```
+heritage-vid-explorer/
+├── backend/              # Python FastAPI backend
+│   ├── main.py          # API routes and server
+│   ├── database.py      # Database operations
+│   ├── models.py        # Data models
+│   ├── schema.sql       # Database schema
+│   └── requirements.txt # Python dependencies
+├── src/                 # React frontend
+└── package.json        # Frontend dependencies
+```
+
+## Quick Start
+
+### Backend Setup
+
+1. Navigate to backend folder and create virtual environment:
+   ```powershell
+   cd backend
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   ```
+
+2. Configure environment (copy `.env.example` to `.env` and add Supabase credentials)
+
+3. Set up database (run `schema.sql` in Supabase SQL editor)
+
+4. Start backend: `python main.py` (runs on http://127.0.0.1:8000)
+
+### Frontend Setup
+
+1. Install dependencies: `npm install`
+2. Configure environment (copy `.env.example` to `.env`)
+3. Start frontend: `npm run dev` (runs on http://localhost:5173)
+
+## Technology Stack
+
+**Backend:** FastAPI (Python), Supabase (PostgreSQL), Pydantic
+**Frontend:** React 18, TypeScript, Vite, shadcn/ui, Tailwind CSS, TanStack Query, Axios
+
+## API Documentation
+
+- Swagger UI: http://127.0.0.1:8000/docs
+- ReDoc: http://127.0.0.1:8000/redoc
+
+---
+
+## Original Lovable Project
 
 **URL**: https://lovable.dev/projects/f886534a-45c5-463c-a135-594f9309e230
 

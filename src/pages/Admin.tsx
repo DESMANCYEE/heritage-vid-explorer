@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,59 +9,30 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Upload, Check, BarChart3, TrendingUp, Video, Activity } from "lucide-react";
-import { topics } from "@/data/mockVideos";
+import { Upload, Check, BarChart3, TrendingUp, Video as VideoIcon, Loader2, ShieldAlert } from "lucide-react";
+import { topics, createVideo, type Video } from "@/lib/api";
 import { useVideos } from "@/hooks/useVideos";
+import { useUserRole } from "@/hooks/useUserRole";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { supabase } from "@/lib/supabase";
-
-const sentimentData = [
-  { 
-    video: "George Town Heritage Conservation", 
-    sentiments: { positive: 65, neutral: 25, negative: 10 },
-    keywords: ["pride", "appreciation", "concern"],
-    emotion: "Hopeful"
-  },
-  { 
-    video: "Traditional Malay Architecture", 
-    sentiments: { positive: 80, neutral: 15, negative: 5 },
-    keywords: ["admiration", "nostalgia", "respect"],
-    emotion: "Nostalgic"
-  },
-  { 
-    video: "Sabah Cultural Traditions", 
-    sentiments: { positive: 75, neutral: 20, negative: 5 },
-    keywords: ["celebration", "unity", "heritage"],
-    emotion: "Joyful"
-  },
-  { 
-    video: "Community Heritage Initiatives", 
-    sentiments: { positive: 70, neutral: 25, negative: 5 },
-    keywords: ["determination", "community", "preservation"],
-    emotion: "Inspired"
-  },
-  { 
-    video: "Modernization and Urban Heritage", 
-    sentiments: { positive: 40, neutral: 35, negative: 25 },
-    keywords: ["tension", "balance", "progress"],
-    emotion: "Contemplative"
-  },
-];
 
 const Admin = () => {
-  const { data: videos = [] } = useVideos();
+  const navigate = useNavigate();
+  const { isAdmin, isLoading: isRoleLoading } = useUserRole();
+  const { data: videos = [] } = useVideos() as { data: Video[] };
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     title: "",
     description: "",
     region: "",
     videoUrl: "",
-    thumbnail: "",
     duration: "",
+    thumbnail: "",
   });
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
+  const [isMetadataFetched, setIsMetadataFetched] = useState(false);
   const videosWithViews = videos
     .map((video) => ({
       ...video,
@@ -85,6 +57,69 @@ const Admin = () => {
     );
   };
 
+  const fetchYouTubeMetadata = async (url: string) => {
+    setIsFetchingMetadata(true);
+    try {
+      // Extract YouTube video ID
+      let videoId = "";
+      if (url.includes("youtube.com/watch")) {
+        const urlParams = new URLSearchParams(url.split("?")[1]);
+        videoId = urlParams.get("v") || "";
+      } else if (url.includes("youtu.be/")) {
+        videoId = url.split("youtu.be/")[1].split("?")[0];
+      }
+
+      if (videoId) {
+        // Fetch oEmbed data for title and author
+        const oembedResponse = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`);
+        
+        if (oembedResponse.ok) {
+          const data = await oembedResponse.json();
+          
+          // Fetch view count from noembed (includes view stats)
+          let viewCount = 0;
+          try {
+            const noembedResponse = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`);
+            if (noembedResponse.ok) {
+              const noembedData = await noembedResponse.json();
+              // noembed sometimes includes view count in metadata
+              if (noembedData.view_count) {
+                viewCount = noembedData.view_count;
+              }
+            }
+          } catch (e) {
+            console.log("Could not fetch view count from noembed");
+          }
+          
+          setFormData(prev => ({
+            ...prev,
+            title: data.title || "",
+            description: `By ${data.author_name || "Unknown Creator"}`,
+            duration: "",
+            thumbnail: `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`,
+          }));
+          setIsMetadataFetched(true);
+          toast.success(`Video metadata fetched!${viewCount > 0 ? ` Views: ${viewCount.toLocaleString()}` : ''}`);
+        } else {
+          toast.error("Could not fetch video metadata. Please enter manually.");
+          setIsMetadataFetched(true);
+        }
+      } else {
+        toast.info("Non-YouTube URL detected. Please enter title and description manually.");
+        setIsMetadataFetched(true);
+      }
+    } catch (error) {
+      toast.error("Could not fetch video metadata. Please enter manually.");
+      setIsMetadataFetched(true);
+    }
+    setIsFetchingMetadata(false);
+  };
+
+  const handleVideoUrlChange = (url: string) => {
+    setFormData({ ...formData, videoUrl: url });
+    setIsMetadataFetched(false);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -95,26 +130,17 @@ const Admin = () => {
 
     setIsUploading(true);
     try {
-      const id = (typeof crypto !== "undefined" && "randomUUID" in crypto)
-        ? crypto.randomUUID()
-        : Math.random().toString(36).slice(2) + Date.now().toString(36);
-
-      const uploadDate = new Date().toISOString().slice(0, 10); // YYYY-MM-DD for Postgres date
-
-      const payload = {
-        id,
+      const videoData = {
         title: formData.title,
         description: formData.description,
-        thumbnail: formData.thumbnail,
+        thumbnail: formData.thumbnail || "",
         videoUrl: formData.videoUrl,
         topics: selectedTopics,
-        region: formData.region || null,
-        uploadDate,
-        duration: formData.duration || null,
-      } as const;
+        region: formData.region || undefined,
+        duration: formData.duration || undefined,
+      };
 
-      const { error } = await supabase.from("videos").insert([payload]);
-      if (error) throw error;
+      await createVideo(videoData);
 
       toast.success("Video saved successfully", {
         description: "Your video has been added to the database.",
@@ -137,12 +163,48 @@ const Admin = () => {
       description: "",
       region: "",
       videoUrl: "",
-      thumbnail: "",
       duration: "",
+      thumbnail: "",
     });
     setSelectedTopics([]);
     setIsUploading(false);
+    setIsMetadataFetched(false);
   };
+
+  // Check if user is loading or not admin
+  if (isRoleLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="container py-16 flex items-center justify-center">
+          <div className="text-center">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+            <p className="text-lg text-muted-foreground">Checking permissions...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="container py-16">
+          <Card className="max-w-2xl mx-auto p-12 text-center">
+            <ShieldAlert className="h-16 w-16 text-destructive mx-auto mb-4" />
+            <h1 className="text-3xl font-bold mb-4">Access Denied</h1>
+            <p className="text-lg text-muted-foreground mb-6">
+              You do not have permission to access the Admin Panel. This area is restricted to administrators only.
+            </p>
+            <Button onClick={() => navigate('/')} size="lg">
+              Return to Home
+            </Button>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -176,7 +238,7 @@ const Admin = () => {
                 <Card className="p-6">
                   <div className="flex items-center gap-4">
                     <div className="p-3 rounded-lg bg-primary/10">
-                      <Video className="h-6 w-6 text-primary" />
+                      <VideoIcon className="h-6 w-6 text-primary" />
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Total Videos</p>
@@ -258,85 +320,6 @@ const Admin = () => {
                 </Card>
               </div>
 
-              {/* Sentiment Insights Section */}
-              <Card className="p-6">
-                <div className="flex items-center gap-2 mb-6">
-                  <Activity className="h-5 w-5 text-primary" />
-                  <h3 className="text-lg font-semibold">Sentiment Insights</h3>
-                </div>
-                <p className="text-sm text-muted-foreground mb-6">
-                  Emotional analysis from video content and viewer discussions
-                </p>
-                <div className="space-y-6">
-                  {sentimentData.map((item, index) => (
-                    <div key={index} className="border-b border-border/30 last:border-0 pb-6 last:pb-0">
-                      <div className="flex items-start justify-between mb-3">
-                        <div>
-                          <h4 className="font-medium text-foreground">{item.video}</h4>
-                          <p className="text-sm text-muted-foreground mt-1">
-                            Overall emotion: <span className="font-semibold text-primary">{item.emotion}</span>
-                          </p>
-                        </div>
-                      </div>
-                      
-                      {/* Sentiment bars */}
-                      <div className="space-y-2 mb-3">
-                        <div className="flex items-center gap-3">
-                          <span className="text-xs text-muted-foreground w-16">Positive</span>
-                          <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                            <div 
-                              className="h-full bg-emerald-500" 
-                              style={{ width: `${item.sentiments.positive}%` }}
-                            />
-                          </div>
-                          <span className="text-xs font-medium text-foreground w-10 text-right">
-                            {item.sentiments.positive}%
-                          </span>
-                        </div>
-                        
-                        <div className="flex items-center gap-3">
-                          <span className="text-xs text-muted-foreground w-16">Neutral</span>
-                          <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                            <div 
-                              className="h-full bg-amber-500" 
-                              style={{ width: `${item.sentiments.neutral}%` }}
-                            />
-                          </div>
-                          <span className="text-xs font-medium text-foreground w-10 text-right">
-                            {item.sentiments.neutral}%
-                          </span>
-                        </div>
-                        
-                        <div className="flex items-center gap-3">
-                          <span className="text-xs text-muted-foreground w-16">Negative</span>
-                          <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                            <div 
-                              className="h-full bg-rose-500" 
-                              style={{ width: `${item.sentiments.negative}%` }}
-                            />
-                          </div>
-                          <span className="text-xs font-medium text-foreground w-10 text-right">
-                            {item.sentiments.negative}%
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Keywords */}
-                      <div className="flex flex-wrap gap-2">
-                        {item.keywords.map((keyword, i) => (
-                          <span 
-                            key={i}
-                            className="text-xs px-2 py-1 bg-primary/10 text-primary rounded-full"
-                          >
-                            {keyword}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
               {/* Upload Button */}
               <Card className="p-6 bg-gradient-to-br from-primary/5 to-accent/5">
                 <div className="flex items-center justify-between">
@@ -363,16 +346,28 @@ const Admin = () => {
                 <form onSubmit={handleSubmit} className="space-y-6">
                   {/* Video URL */}
                   <div className="space-y-2">
-                    <Label htmlFor="videoUrl">VideoURL *</Label>
-                    <Input
-                      id="videoUrl"
-                      type="url"
-                      placeholder="https://example.com/video.mp4 or platform URL"
-                      value={formData.videoUrl}
-                      onChange={(e) => setFormData({ ...formData, videoUrl: e.target.value })}
-                      required
-                    />
-                    <p className="text-xs text-muted-foreground">Paste a direct video link or platform URL.</p>
+                    <Label htmlFor="videoUrl">Video URL *</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="videoUrl"
+                        type="url"
+                        placeholder="https://www.youtube.com/watch?v=... or YouTube URL"
+                        value={formData.videoUrl}
+                        onChange={(e) => handleVideoUrlChange(e.target.value)}
+                        required
+                        className="flex-1"
+                      />
+                      <Button
+                        type="button"
+                        onClick={() => fetchYouTubeMetadata(formData.videoUrl)}
+                        disabled={!formData.videoUrl || isFetchingMetadata}
+                      >
+                        {isFetchingMetadata ? "Fetching..." : "Fetch Info"}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Paste YouTube URL and click "Fetch Info" to auto-fill title and description
+                    </p>
                   </div>
 
                   {/* Title */}
@@ -384,7 +379,13 @@ const Admin = () => {
                       onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                       placeholder="Enter video title"
                       required
+                      disabled={!isMetadataFetched}
                     />
+                    {!isMetadataFetched && (
+                      <p className="text-xs text-amber-600">
+                        Locked - Click "Fetch Info" to unlock
+                      </p>
+                    )}
                   </div>
 
                   {/* Description */}
@@ -396,7 +397,27 @@ const Admin = () => {
                       onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                       placeholder="Enter video description"
                       rows={4}
+                      disabled={!isMetadataFetched}
                     />
+                    {!isMetadataFetched && (
+                      <p className="text-xs text-amber-600">
+                        Locked - Click "Fetch Info" to unlock
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Duration */}
+                  <div className="space-y-2">
+                    <Label htmlFor="duration">Duration (MM:SS)</Label>
+                    <Input
+                      id="duration"
+                      value={formData.duration}
+                      onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
+                      placeholder="e.g., 3:45 or 12:30"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Enter video duration in minutes:seconds format
+                    </p>
                   </div>
 
                   {/* Region */}
@@ -407,30 +428,6 @@ const Admin = () => {
                       value={formData.region}
                       onChange={(e) => setFormData({ ...formData, region: e.target.value })}
                       placeholder="e.g., Penang, Sabah, Melaka"
-                    />
-                  </div>
-
-                  {/* Thumbnail URL */}
-                  <div className="space-y-2">
-                    <Label htmlFor="thumbnail">Thumbnail</Label>
-                    <Input
-                      id="thumbnail"
-                      type="url"
-                      placeholder="https://example.com/image.jpg"
-                      value={formData.thumbnail}
-                      onChange={(e) => setFormData({ ...formData, thumbnail: e.target.value })}
-                    />
-                  </div>
-
-                  {/* Duration */}
-                  <div className="space-y-2">
-                    <Label htmlFor="duration">Duration</Label>
-                    <Input
-                      id="duration"
-                      type="text"
-                      placeholder="e.g., 03:24 or 204s"
-                      value={formData.duration}
-                      onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
                     />
                   </div>
 
