@@ -23,14 +23,14 @@ export interface Video {
 }
 
 export const topics = [
-  "Architecture",
-  "Tradition",
-  "Conservation",
-  "Modernization",
-  "Community",
-  "Identity",
-  "Memory",
-  "Regional Heritage"
+  "Inspirational",
+  "Controversial",
+  "Educational",
+  "Emotional",
+  "Entertaining",
+  "Critical",
+  "Relaxing",
+  "Others"
 ];
 
 // API functions
