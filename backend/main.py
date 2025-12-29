@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional, Dict, Any
 import os
@@ -8,8 +8,10 @@ import uuid
 from datetime import date
 import google.generativeai as genai
 import re
+import threading
 
 from models import Video, VideoCreate, VideoUpdate, VideoStats
+from ai_worker import process_url
 
 # Load environment variables
 load_dotenv()
@@ -477,6 +479,28 @@ async def get_user_role(user_id: str):
 
 if __name__ == "__main__":
     import uvicorn
+    from ai_worker import process_url
+    import time
+    
+    # Start AI worker in a separate thread
+    def run_worker():
+        print("🚀 AI Worker thread started... listening for 'pending' rows.")
+        while True:
+            try:
+                res = supabase.table('videos').select("*").eq("status", "pending").limit(1).execute()
+                if res.data:
+                    task = res.data[0]
+                    process_url(task['id'], task.get('url') or task.get('videoUrl'))
+                else:
+                    time.sleep(2)
+            except Exception as e:
+                print(f"⚠️ Worker Loop Error: {e}")
+                time.sleep(5)
+    
+    # Start worker thread
+    worker_thread = threading.Thread(target=run_worker, daemon=True)
+    worker_thread.start()
+    print("✅ AI Worker thread initialized")
     
     host = os.getenv("HOST", "127.0.0.1")
     port = int(os.getenv("PORT", 8000))
