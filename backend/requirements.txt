@@ -17,3 +17,11 @@ python-multipart==0.0.12
 # Optional: Development Dependencies
 # pytest==8.3.4
 # httpx==0.28.1
+
+# Google Gemini
+google-generativeai
+
+# AI Worker Dependencies
+yt-dlp
+youtube-transcript-api
+google-genai
