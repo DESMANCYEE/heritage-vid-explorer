@@ -20,6 +20,8 @@ export interface Video {
   duration?: string;
   uploadDate: string;
   view?: number;
+  status?: string;
+  ai_analysis?: any;
 }
 
 export const topics = [

@@ -36,6 +36,8 @@ class Video(VideoBase):
     id: str
     uploadDate: date
     view: int = 0
+    status: Optional[str] = None
+    ai_analysis: Optional[dict] = None
 
     class Config:
         from_attributes = True
