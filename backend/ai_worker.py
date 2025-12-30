@@ -5,7 +5,7 @@ import yt_dlp
 from datetime import datetime
 from youtube_transcript_api import YouTubeTranscriptApi
 from youtube_transcript_api.formatters import TextFormatter
-from google import genai
+import google.generativeai as genai
 from supabase import create_client, Client
 from dotenv import load_dotenv
 
