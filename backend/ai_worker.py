@@ -26,7 +26,8 @@ if not GEMINI_API_KEY:
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # Initialize Gemini
-client = genai.Client(api_key=GEMINI_API_KEY)
+if GEMINI_API_KEY:
+    genai.configure(api_key=GEMINI_API_KEY)
 
 # --- HELPERS ---
 def get_video_id(url):
@@ -85,11 +86,9 @@ def analyze_with_gemini(transcript, description):
     """
 
     try:
-        # Ensure 'model' matches the one configured in the client
-        response = client.models.generate_content(
-            model="gemini-2.5-flash-lite",
-            contents=prompt
-        )
+        # Use the correct API for google-generativeai
+        model = genai.GenerativeModel("gemini-1.5-flash")
+        response = model.generate_content(prompt)
         raw_text = response.text.replace('```json', '').replace('```', '').strip()
         data = json.loads(raw_text)
 
