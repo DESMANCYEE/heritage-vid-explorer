@@ -14,14 +14,13 @@ pydantic==2.10.0
 # CORS Support
 python-multipart==0.0.12
 
-# Optional: Development Dependencies
-# pytest==8.3.4
-# httpx==0.28.1
-
-# Google Gemini
-google-generativeai
+# Google Gemini AI
+google-generativeai==0.8.3
 
 # AI Worker Dependencies
-yt-dlp
-youtube-transcript-api
-google-genai
+yt-dlp==2024.12.13
+youtube-transcript-api==0.6.3
+
+# Additional Dependencies
+httpx==0.28.1
+requests==2.32.3

@@ -20,6 +20,13 @@ const Insights = () => {
       try {
         const videos = await getVideos();
         
+        // Ensure videos is an array before processing
+        if (!Array.isArray(videos)) {
+          console.error('Videos is not an array:', videos);
+          setLoading(false);
+          return;
+        }
+        
         const processedData = videos
           .filter((video: any) => video.ai_analysis)
           .map((video: any) => {

@@ -43,7 +43,13 @@ export const getVideos = async (params?: {
 }): Promise<Video[]> => {
   try {
     const response = await apiClient.get('/api/videos', { params });
-    return response.data;
+    // Ensure we always return an array
+    const data = response.data;
+    if (Array.isArray(data)) {
+      return data;
+    }
+    console.warn('API returned non-array data:', data);
+    return [];
   } catch (error) {
     console.error('Error fetching videos:', error);
     return [];

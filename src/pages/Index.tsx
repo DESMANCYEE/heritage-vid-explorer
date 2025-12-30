@@ -9,7 +9,7 @@ const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
 
-  const { data: videos = [], isLoading, error } = useVideos();
+  const { data: videos, isLoading, error } = useVideos();
 
   const handleToggleTopic = (topic: string) => {
     setSelectedTopics((prev) =>
@@ -20,6 +20,10 @@ const Index = () => {
   };
 
   const filteredVideos = useMemo(() => {
+    // Ensure videos is an array before filtering
+    if (!videos || !Array.isArray(videos)) {
+      return [];
+    }
     return videos.filter((video) => {
       const matchesSearch =
         searchQuery === "" ||
