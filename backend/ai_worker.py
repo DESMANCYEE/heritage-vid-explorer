@@ -87,7 +87,7 @@ def analyze_with_gemini(transcript, description):
 
     try:
         # Use the correct API for google-generativeai
-        model = genai.GenerativeModel("gemini-1.5-flash")
+        model = genai.GenerativeModel("gemini-2.5-flash")
         response = model.generate_content(prompt)
         raw_text = response.text.replace('```json', '').replace('```', '').strip()
         data = json.loads(raw_text)
