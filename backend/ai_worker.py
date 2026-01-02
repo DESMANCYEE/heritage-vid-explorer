@@ -78,7 +78,7 @@ def analyze_with_gemini(transcript, description):
     TASK: Return a STRICT JSON object (no markdown) with these keys:
     1. "categories": A list of 2 to 4 distinct categories. CRITICAL: Choose from THIS LIST ONLY: {ALLOWED_CATS}.
     2. "summary": 3-sentence summary.
-    3. "sentiment_breakdown": Object with "positive", "neutral", "negative".
+    3. "sentiment_breakdown": Object with "positive", "neutral", "negative" as DECIMALS between 0 and 1 (e.g., 0.6 for 60%, 0.2 for 20%). These three values MUST sum to 1.0.
 
     VIDEO DATA:
     Description: {description[:1000]}
@@ -98,14 +98,58 @@ def analyze_with_gemini(transcript, description):
         if not clean_cats: clean_cats = ["Others"]
         data['categories'] = clean_cats
         
+        # Normalize sentiment values to 0-1 scale
+        sentiment = data.get('sentiment_breakdown', {})
+        
+        try:
+            positive = float(sentiment.get('positive', 0))
+            neutral = float(sentiment.get('neutral', 0))
+            negative = float(sentiment.get('negative', 0))
+            
+            # Check for NaN or invalid values
+            if any(val != val or val < 0 for val in [positive, neutral, negative]):
+                # Use fallback values
+                positive, neutral, negative = 0.33, 0.34, 0.33
+            
+            # If values are in 0-100 range, convert to 0-1
+            if positive > 1 or neutral > 1 or negative > 1:
+                positive = positive / 100
+                neutral = neutral / 100
+                negative = negative / 100
+            
+            # Ensure they sum to 1.0
+            total = positive + neutral + negative
+            if total > 0:
+                positive = positive / total
+                neutral = neutral / total
+                negative = negative / total
+            else:
+                # Default to equal distribution if all zeros
+                positive, neutral, negative = 0.33, 0.34, 0.33
+            
+            data['sentiment_breakdown'] = {
+                'positive': round(positive, 2),
+                'neutral': round(neutral, 2),
+                'negative': round(negative, 2)
+            }
+        except (ValueError, TypeError) as e:
+            # If any conversion fails, use safe fallback
+            print(f"⚠️ Sentiment normalization error: {e}. Using fallback values.")
+            data['sentiment_breakdown'] = {
+                'positive': 0.33,
+                'neutral': 0.34,
+                'negative': 0.33
+            }
+        
         return json.dumps(data)
 
     except Exception as e:
         print(f"⚠️ Gemini Error: {e}")
+        # Fallback: equal distribution (33% each, normalized to sum to 1.0)
         return json.dumps({
             "categories": ["Others"],
             "summary": "Analysis failed.",
-            "sentiment_breakdown": {"positive": 0, "neutral": 100, "negative": 0}
+            "sentiment_breakdown": {"positive": 0.33, "neutral": 0.34, "negative": 0.33}
         })
 
 # --- WORKER LOOP ---

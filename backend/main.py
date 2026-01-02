@@ -42,10 +42,18 @@ app = FastAPI(
 )
 
 # CORS Configuration
-cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
-# Add localhost:8080 for Vite dev server
-if "http://localhost:8080" not in cors_origins:
-    cors_origins.append("http://localhost:8080")
+cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost:8080").split(",")
+# Add common development ports and deployed frontend
+additional_origins = [
+    "http://localhost:8080",
+    "http://localhost:5173",
+    "https://heritage-vid-explorer.netlify.app",  # Add your deployed frontend URL here
+    "https://heritage-vid-explorer.vercel.app",   # Add if using Vercel
+]
+for origin in additional_origins:
+    if origin not in cors_origins:
+        cors_origins.append(origin)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,

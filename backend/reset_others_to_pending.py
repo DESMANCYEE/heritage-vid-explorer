@@ -21,9 +21,10 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 def reset_others_to_pending():
     """
-    Reset all videos with topics containing 'Others' back to 'pending' status
+    Reset ALL videos with 'complete' status back to 'pending' status
+    Clears topics and ai_analysis to force regeneration
     """
-    print("🔍 Searching for videos with 'Others' topic...")
+    print("🔍 Searching for all complete videos...")
     
     try:
         # Get all videos with status 'complete'
@@ -33,30 +34,15 @@ def reset_others_to_pending():
             print("📭 No complete videos found")
             return
         
-        videos_to_reset = []
-        for video in response.data:
-            topics = video.get('topics')
-            print(f"   🔍 Checking video: {video.get('title', 'Untitled')[:40]}")
-            print(f"      Topics value: {topics} (type: {type(topics)})")
-            print(f"      Topics as string: '{str(topics)}'")
-            
-            # Check if topics is "Others" or contains "Others"
-            if topics == '["Others"]' or topics == "['Others']" or (topics and 'Others' in str(topics)):
-                print(f"      ✅ MATCHED - Will reset this video")
-                videos_to_reset.append(video)
-            else:
-                print(f"      ⏭️  Skipped - does not match 'Others' criteria")
+        videos_to_reset = response.data
+        print(f"   Found {len(videos_to_reset)} complete videos")
         
-        if not videos_to_reset:
-            print("✅ No videos found with 'Others' topic")
-            return
-        
-        print(f"\n📊 Found {len(videos_to_reset)} videos with 'Others' topic:")
+        print(f"\n📊 Videos to reset:")
         for idx, video in enumerate(videos_to_reset, 1):
             print(f"   {idx}. {video.get('title', 'Untitled')[:60]}...")
         
         # Ask for confirmation
-        confirm = input(f"\n⚠️  Reset these {len(videos_to_reset)} videos to 'pending' status? (yes/no): ")
+        confirm = input(f"\n⚠️  Reset ALL {len(videos_to_reset)} videos to 'pending' status? This will clear topics and AI analysis. (yes/no): ")
         
         if confirm.lower() not in ['yes', 'y']:
             print("❌ Operation cancelled")
@@ -92,7 +78,8 @@ def reset_others_to_pending():
                 print(f"      Error details: {e}")
         
         print(f"\n🎉 Successfully reset {success_count}/{len(videos_to_reset)} videos to 'pending' status")
-        print("💡 Run ai_worker.py when Gemini quota is available to reprocess them")
+        print("💡 All videos will be reprocessed with fresh AI analysis")
+        print("💡 Run ai_worker.py to start reprocessing")
         
     except Exception as e:
         print(f"❌ Error: {e}")
