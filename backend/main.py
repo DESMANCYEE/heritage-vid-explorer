@@ -392,7 +392,9 @@ async def get_related_videos(video_id: str, limit: int = 5):
             raise HTTPException(status_code=404, detail="Video not found")
         
         current_video = response.data[0]
-        current_topics = set(current_video.get("topics", []))
+        # Handle None topics
+        current_topics_list = current_video.get("topics") or []
+        current_topics = set(current_topics_list)
         
         # Fetch all other videos
         all_videos_response = supabase.table("videos").select("*").neq("id", video_id).execute()
@@ -401,7 +403,9 @@ async def get_related_videos(video_id: str, limit: int = 5):
         # Calculate topic match scores
         video_scores = []
         for video in all_videos:
-            video_topics = set(video.get("topics", []))
+            # Handle None topics and ensure it's a list
+            video_topics_list = video.get("topics") or []
+            video_topics = set(video_topics_list if isinstance(video_topics_list, list) else [])
             
             # Calculate number of matching topics
             matching_topics = current_topics.intersection(video_topics)
