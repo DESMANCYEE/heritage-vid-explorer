@@ -117,6 +117,11 @@ async def get_videos(
             response = supabase.table("videos").select("*").execute()
             videos = response.data
         
+        # Normalize topics field: convert None to empty list
+        for video in videos:
+            if video.get('topics') is None:
+                video['topics'] = []
+        
         return videos
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error fetching videos: {str(e)}")
@@ -133,7 +138,13 @@ async def get_video(video_id: str):
         response = supabase.table("videos").select("*").eq("id", video_id).execute()
         if not response.data:
             raise HTTPException(status_code=404, detail="Video not found")
-        return response.data[0]
+        
+        video = response.data[0]
+        # Normalize topics field: convert None to empty list
+        if video.get('topics') is None:
+            video['topics'] = []
+        
+        return video
     except HTTPException:
         raise
     except Exception as e:
