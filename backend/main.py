@@ -171,6 +171,9 @@ async def get_videos(
         for video in videos:
             if video.get('topics') is None:
                 video['topics'] = []
+            # Handle null uploadDate
+            if video.get('uploadDate') is None:
+                video['uploadDate'] = str(date.today())
         
         return videos
     except Exception as e:
