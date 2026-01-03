@@ -63,6 +63,36 @@ app.add_middleware(
 )
 
 
+# AI Worker function
+def run_worker():
+    """Background worker that processes pending videos"""
+    print("🚀 AI Worker thread started... listening for 'pending' rows.")
+    while True:
+        try:
+            res = supabase.table('videos').select("*").eq("status", "pending").limit(1).execute()
+            if res.data:
+                task = res.data[0]
+                print(f"📝 Found pending video: {task.get('title', 'Unknown')}")
+                process_url(task['id'], task.get('url') or task.get('videoUrl'))
+            else:
+                time.sleep(2)
+        except Exception as e:
+            print(f"⚠️ Worker Loop Error: {e}")
+            time.sleep(5)
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Start the AI worker thread when the app starts"""
+    print("\n" + "="*60)
+    print("🚀 STARTING AI WORKER THREAD")
+    print(f"   Gemini client status: {gemini_client is not None}")
+    print("="*60 + "\n")
+    worker_thread = threading.Thread(target=run_worker, daemon=True)
+    worker_thread.start()
+    print("✅ AI Worker thread initialized\n")
+
+
 @app.get("/")
 async def root():
     """API root endpoint"""
