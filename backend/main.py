@@ -48,12 +48,14 @@ cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost
 additional_origins = [
     "http://localhost:8080",
     "http://localhost:5173",
-    "https://heritage-vid-explorer.netlify.app",  # Add your deployed frontend URL here
-    "https://heritage-vid-explorer.vercel.app",   # Add if using Vercel
+    "https://heritage-vid-explorer.netlify.app",
+    "https://heritage-vid-explorer.vercel.app",
 ]
 for origin in additional_origins:
     if origin not in cors_origins:
         cors_origins.append(origin)
+
+print(f"🌐 CORS enabled for origins: {cors_origins}")
 
 app.add_middleware(
     CORSMiddleware,
@@ -70,13 +72,11 @@ def run_worker():
     print("🚀 AI Worker thread started... listening for 'pending' rows.")
     while True:
         try:
-            print("🔍 Checking for pending videos...")
             # Check for pending videos first
             res = supabase.table('videos').select("*").eq("status", "pending").limit(1).execute()
             
             # If no pending, check for stuck processing videos (older than 5 minutes)
             if not res.data:
-                print("🔍 Checking for stuck processing videos...")
                 from datetime import datetime, timedelta
                 five_min_ago = (datetime.now() - timedelta(minutes=5)).isoformat()
                 res = supabase.table('videos').select("*").eq("status", "processing").limit(1).execute()
@@ -92,13 +92,13 @@ def run_worker():
                 print(f"📝 Found pending video: {task.get('title', 'Unknown')}")
                 process_url(task['id'], task.get('url') or task.get('videoUrl'))
             else:
-                print("💤 No pending videos found, sleeping...")
-                time.sleep(2)
+                # Sleep for 1 minute between checks
+                time.sleep(60)
         except Exception as e:
             print(f"⚠️ Worker Loop Error: {e}")
             import traceback
             print(traceback.format_exc())
-            time.sleep(5)
+            time.sleep(60)
 
 
 @app.on_event("startup")
