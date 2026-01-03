@@ -6,7 +6,8 @@ from dotenv import load_dotenv
 from supabase import create_client, Client
 import uuid
 from datetime import date
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 import re
 import threading
 
@@ -28,10 +29,9 @@ supabase: Client = create_client(supabase_url, supabase_key)
 # Initialize Gemini AI
 gemini_api_key = os.getenv("GEMINI_API_KEY")
 if gemini_api_key and gemini_api_key != "your_gemini_api_key_here":
-    genai.configure(api_key=gemini_api_key)
-    gemini_model = genai.GenerativeModel('gemini-2.5-flash')
+    gemini_client = genai.Client(api_key=gemini_api_key)
 else:
-    gemini_model = None
+    gemini_client = None
     print("Warning: GEMINI_API_KEY not configured. AI summary feature will be disabled.")
 
 # Initialize FastAPI app
@@ -306,12 +306,16 @@ async def generate_video_summary(video_id: str):
     Generate AI summary for a video using Gemini 2.5 Flash.
     Analyzes video metadata, description, and generates a comprehensive summary.
     """
+    print(f"\n🎬 Summary requested for video: {video_id}")
     try:
-        if not gemini_model:
+        if not gemini_client:
+            print("   ❌ Gemini client not configured!")
             raise HTTPException(status_code=503, detail="AI summary service is not configured")
         
+        print("   ✅ Gemini client is ready")
         # Fetch video details
         response = supabase.table("videos").select("*").eq("id", video_id).execute()
+        print(f"   📊 Video data fetched from database")
         
         if not response.data:
             raise HTTPException(status_code=404, detail="Video not found")
@@ -359,8 +363,17 @@ Requirements:
 Generate the summary now:"""
 
         # Generate summary using Gemini
-        response = gemini_model.generate_content(prompt)
+        if not gemini_client:
+            raise HTTPException(status_code=503, detail="AI service not configured")
+        
+        print(f"   🤖 Calling Gemini API for summary...")
+        response = gemini_client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt
+        )
+        print(f"   ✅ Gemini summary received")
         summary = response.text.strip()
+        print(f"   📝 Summary length: {len(summary)} chars")
         
         # Ensure minimum length
         if len(summary.split()) < 100:
@@ -375,6 +388,10 @@ Generate the summary now:"""
     except HTTPException:
         raise
     except Exception as e:
+        print(f"   ❌ ERROR generating summary: {e}")
+        print(f"   Error type: {type(e).__name__}")
+        import traceback
+        print(f"   Traceback: {traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"Error generating summary: {str(e)}")
 
 

@@ -5,7 +5,8 @@ import yt_dlp
 from datetime import datetime
 from youtube_transcript_api import YouTubeTranscriptApi
 from youtube_transcript_api.formatters import TextFormatter
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from supabase import create_client, Client
 from dotenv import load_dotenv
 
@@ -27,7 +28,9 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # Initialize Gemini
 if GEMINI_API_KEY:
-    genai.configure(api_key=GEMINI_API_KEY)
+    client = genai.Client(api_key=GEMINI_API_KEY)
+else:
+    client = None
 
 # --- HELPERS ---
 def get_video_id(url):
@@ -86,10 +89,19 @@ def analyze_with_gemini(transcript, description):
     """
 
     try:
-        # Use the correct API for google-generativeai
-        model = genai.GenerativeModel("gemini-2.5-flash")
-        response = model.generate_content(prompt)
+        # Use the new google.genai API
+        if not client:
+            print("      ❌ ERROR: Gemini client not initialized!")
+            raise Exception("Gemini client not initialized")
+        
+        print("      🤖 Calling Gemini API (model: gemini-2.5-flash)...")
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt
+        )
+        print("      ✅ Gemini API call successful")
         raw_text = response.text.replace('```json', '').replace('```', '').strip()
+        print(f"      📄 Raw response length: {len(raw_text)} chars")
         data = json.loads(raw_text)
 
         # Safety Filter
@@ -143,8 +155,17 @@ def analyze_with_gemini(transcript, description):
         
         return json.dumps(data)
 
+    except json.JSONDecodeError as e:
+        print(f"      ⚠️ JSON Parse Error: {e}")
+        print(f"      Raw text: {raw_text[:200]}...")
+        return json.dumps({
+            "categories": ["Others"],
+            "summary": "Analysis failed due to JSON parse error.",
+            "sentiment_breakdown": {"positive": 0.33, "neutral": 0.34, "negative": 0.33}
+        })
     except Exception as e:
-        print(f"⚠️ Gemini Error: {e}")
+        print(f"      ⚠️ Gemini Error: {e}")
+        print(f"      Error type: {type(e).__name__}")
         # Fallback: equal distribution (33% each, normalized to sum to 1.0)
         return json.dumps({
             "categories": ["Others"],
@@ -155,28 +176,40 @@ def analyze_with_gemini(transcript, description):
 # --- WORKER LOOP ---
 def process_url(task_id, url):
     print(f"\n--- 🔨 Processing Task {task_id} ---")
+    print(f"📝 Video URL: {url}")
     supabase.table('videos').update({"status": "processing"}).eq("id", task_id).execute()
 
     try:
         print("   ...Fetching rich metadata...")
         meta = get_video_metadata(url)
+        print(f"   ✅ Metadata fetched: {meta['title']}")
         vid_id = get_video_id(url)
+        print(f"   📹 Video ID: {vid_id}")
 
         try:
+            print("   ...Fetching transcript...")
             transcript_list = YouTubeTranscriptApi.get_transcript(vid_id)
             formatter = TextFormatter()
             transcript_text = formatter.format_transcript(transcript_list)
-        except:
+            print(f"   ✅ Transcript fetched ({len(transcript_text)} chars)")
+        except Exception as e:
+            print(f"   ⚠️ No transcript available: {e}")
             transcript_text = "(No transcript available.)"
 
-        print("   ...Asking Gemini...")
+        print("   ...Asking Gemini for classification...")
+        print(f"   🔑 Gemini client initialized: {client is not None}")
         analysis_result_string = analyze_with_gemini(transcript_text, meta['description'])
+        print(f"   ✅ Gemini response received")
 
         if "429" in analysis_result_string or "Quota" in analysis_result_string:
+            print("   ❌ QUOTA EXCEEDED!")
             raise Exception("Gemini Quota Exceeded")
 
         json_result = json.loads(analysis_result_string)
         final_topics = json_result.get('categories', [])
+        print(f"   📊 Classified topics: {final_topics}")
+        print(f"   💭 Summary: {json_result.get('summary', '')[:100]}...")
+        print(f"   😊 Sentiment: {json_result.get('sentiment_breakdown', {})}")
 
         print(f"   ...Saving to Supabase...")
         supabase.table('videos').update({

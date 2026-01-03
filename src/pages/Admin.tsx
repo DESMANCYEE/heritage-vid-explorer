@@ -319,25 +319,6 @@ const Admin = () => {
                   </div>
                 </Card>
               </div>
-
-              {/* Upload Button */}
-              <Card className="p-6 bg-gradient-to-br from-primary/5 to-accent/5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-lg font-semibold mb-1">Ready to upload new content?</h3>
-                    <p className="text-sm text-muted-foreground">
-                      Add heritage videos to expand the collection
-                    </p>
-                  </div>
-                  <Button size="lg" onClick={() => {
-                    const uploadTab = document.querySelector('[value="upload"]') as HTMLElement;
-                    uploadTab?.click();
-                  }}>
-                    <Upload className="h-4 w-4 mr-2" />
-                    Upload Video
-                  </Button>
-                </div>
-              </Card>
             </TabsContent>
 
             {/* Upload Tab */}

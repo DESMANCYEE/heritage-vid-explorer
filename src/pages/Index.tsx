@@ -40,16 +40,23 @@ const Index = () => {
   }, [searchQuery, selectedTopics, videos]);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[#FFF8E7]">
       <Header />
       
       {/* Hero Section */}
-      <section className="bg-gradient-hero text-primary-foreground py-12 md:py-16">
-        <div className="container">
-          <h1 className="text-3xl md:text-5xl font-bold mb-4 text-center">
+      <section 
+        className="relative text-primary-foreground py-12 md:py-16 bg-cover bg-center"
+        style={{
+          backgroundImage: 'linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), url(/search-bg.png)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center'
+        }}
+      >
+        <div className="container relative z-10">
+          <h1 className="text-3xl md:text-5xl font-bold mb-4 text-center text-white">
             Malaysian Heritage Video Archive
           </h1>
-          <p className="text-lg md:text-xl text-center mb-8 opacity-90 max-w-3xl mx-auto">
+          <p className="text-lg md:text-xl text-center mb-8 opacity-90 max-w-3xl mx-auto text-white">
             Discover and explore Malaysia's rich cultural heritage through curated video content
           </p>
           <div className="flex justify-center">
