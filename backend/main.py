@@ -10,6 +10,7 @@ from google import genai
 from google.genai import types
 import re
 import threading
+import time
 
 from models import Video, VideoCreate, VideoUpdate, VideoStats
 from ai_worker import process_url
