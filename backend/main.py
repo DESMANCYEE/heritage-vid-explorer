@@ -70,15 +70,34 @@ def run_worker():
     print("🚀 AI Worker thread started... listening for 'pending' rows.")
     while True:
         try:
+            print("🔍 Checking for pending videos...")
+            # Check for pending videos first
             res = supabase.table('videos').select("*").eq("status", "pending").limit(1).execute()
+            
+            # If no pending, check for stuck processing videos (older than 5 minutes)
+            if not res.data:
+                print("🔍 Checking for stuck processing videos...")
+                from datetime import datetime, timedelta
+                five_min_ago = (datetime.now() - timedelta(minutes=5)).isoformat()
+                res = supabase.table('videos').select("*").eq("status", "processing").limit(1).execute()
+                if res.data:
+                    print(f"⚠️ Found stuck processing video, resetting to pending...")
+                    task = res.data[0]
+                    # Reset to pending
+                    supabase.table('videos').update({"status": "pending"}).eq("id", task['id']).execute()
+                    continue
+            
             if res.data:
                 task = res.data[0]
                 print(f"📝 Found pending video: {task.get('title', 'Unknown')}")
                 process_url(task['id'], task.get('url') or task.get('videoUrl'))
             else:
+                print("💤 No pending videos found, sleeping...")
                 time.sleep(2)
         except Exception as e:
             print(f"⚠️ Worker Loop Error: {e}")
+            import traceback
+            print(traceback.format_exc())
             time.sleep(5)
 
 
@@ -202,6 +221,10 @@ async def create_video(video: VideoCreate):
         
         if "view" not in video_data:
             video_data["view"] = 0
+        
+        # Set initial status to pending for AI processing
+        if "status" not in video_data:
+            video_data["status"] = "pending"
         
         response = supabase.table("videos").insert(video_data).execute()
         if not response.data:
