@@ -180,9 +180,32 @@ def process_url(task_id, url):
     supabase.table('videos').update({"status": "processing"}).eq("id", task_id).execute()
 
     try:
+        # Fetch existing record to preserve good metadata if re-fetch fails
+        print("   ...Fetching existing record...")
+        existing_record = supabase.table('videos').select("*").eq("id", task_id).single().execute()
+        existing_data = existing_record.data if existing_record.data else {}
+        print(f"   ✅ Existing record loaded")
+        
         print("   ...Fetching rich metadata...")
         meta = get_video_metadata(url)
         print(f"   ✅ Metadata fetched: {meta['title']}")
+        
+        # Preserve existing good data if new fetch failed (returned "Unknown")
+        # Only update metadata if existing field is empty OR new fetch succeeded
+        if meta['title'] == 'Unknown' and existing_data.get('title'):
+            print(f"   ⚠️ Metadata fetch failed, preserving existing title: {existing_data.get('title')}")
+            meta['title'] = existing_data.get('title')
+        if not meta['description'] and existing_data.get('description'):
+            meta['description'] = existing_data.get('description')
+        if not meta['thumbnail'] and existing_data.get('thumbnail'):
+            meta['thumbnail'] = existing_data.get('thumbnail')
+        if not meta['duration'] and existing_data.get('duration'):
+            meta['duration'] = existing_data.get('duration')
+        if not meta['upload_date'] and existing_data.get('uploadDate'):
+            meta['upload_date'] = existing_data.get('uploadDate')
+        if meta['view_count'] == 0 and existing_data.get('view'):
+            meta['view_count'] = existing_data.get('view')
+        
         vid_id = get_video_id(url)
         print(f"   📹 Video ID: {vid_id}")
 
