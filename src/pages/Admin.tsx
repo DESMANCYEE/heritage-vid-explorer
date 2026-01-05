@@ -96,7 +96,8 @@ const Admin = () => {
             title: data.title || "",
             description: `By ${data.author_name || "Unknown Creator"}`,
             duration: "",
-            thumbnail: `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`,
+            // Try hqdefault.jpg as it's more widely available than maxresdefault
+            thumbnail: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
           }));
           setIsMetadataFetched(true);
           toast.success(`Video metadata fetched!${viewCount > 0 ? ` Views: ${viewCount.toLocaleString()}` : ''}`);

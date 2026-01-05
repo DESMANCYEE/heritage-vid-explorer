@@ -380,6 +380,19 @@ async def generate_video_summary(video_id: str):
         video = response.data[0]
         video_url = video.get("videoUrl", "")
         
+        # Get topics from ai_analysis if available
+        ai_analysis = video.get("ai_analysis", {})
+        if isinstance(ai_analysis, str):
+            try:
+                import json
+                ai_analysis = json.loads(ai_analysis)
+            except:
+                ai_analysis = {}
+        
+        topics = video.get("topics", [])
+        if not topics and ai_analysis and isinstance(ai_analysis, dict):
+            topics = ai_analysis.get("categories", [])
+        
         # Extract YouTube video ID
         video_id_match = None
         if "youtube.com/watch" in video_url:
@@ -399,7 +412,7 @@ Analyze this Malaysian heritage video and provide a comprehensive, insightful su
 **Video Title:** {video.get('title', 'Untitled')}
 **Description:** {video.get('description', 'No description available')}
 **Region:** {video.get('region', 'Not specified')}
-**Topics:** {', '.join(video.get('topics', [])) if video.get('topics') else 'None specified'}
+**Topics:** {', '.join(topics) if topics else 'None specified'}
 **Duration:** {video.get('duration', 'Unknown')}
 **YouTube Video ID:** {video_id_match if video_id_match else 'Not available'}
 
